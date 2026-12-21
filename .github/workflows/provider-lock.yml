@@ -2,17 +2,23 @@ name: Update provider lock files
 
 # Run by hand after changing a provider version. It writes
 # .terraform.lock.hcl for each stack with hashes for Linux, macOS and Windows,
-# and uploads them as an artifact to review and commit.
+# and commits them to the branch it ran on if they changed.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: provider-lock
+  cancel-in-progress: false
+
 jobs:
   lock:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -26,10 +32,14 @@ jobs:
               -platform=linux_amd64 -platform=darwin_amd64 \
               -platform=darwin_arm64 -platform=windows_amd64
           done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: provider-lock-files
-          path: |
-            policies/.terraform.lock.hcl
-            patching/.terraform.lock.hcl
-          include-hidden-files: true
+      - name: Commit lock files if they changed
+        run: |
+          git add policies/.terraform.lock.hcl patching/.terraform.lock.hcl
+          if git diff --cached --quiet; then
+            echo "Lock files are up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update provider lock files"
+          git push
