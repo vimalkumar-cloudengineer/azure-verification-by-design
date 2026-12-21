@@ -1,0 +1,9 @@
+# Checkov settings used by the IaC checks workflow and for local runs:
+#   checkov --config-file scanning/.checkov.yaml -d .
+framework:
+  - terraform
+  - github_actions
+compact: true
+quiet: true
+# Any skip-check entry needs a reason in a comment next to it.
+skip-check: []

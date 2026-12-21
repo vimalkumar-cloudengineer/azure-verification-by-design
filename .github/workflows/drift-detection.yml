@@ -1,0 +1,69 @@
+name: Drift detection
+
+# Runs a plan against live Azure every morning and opens an issue when the
+# estate no longer matches the code. Stays skipped until the repository
+# variables below are set.
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+
+jobs:
+  drift:
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [policies, patching]
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_INIT_ARGS: >-
+        -backend-config=resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}
+        -backend-config=storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+        -backend-config=container_name=${{ vars.TFSTATE_CONTAINER }}
+        -backend-config=key=${{ matrix.stack }}.tfstate
+        -backend-config=use_oidc=true
+        -backend-config=use_azuread_auth=true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Write variable values
+        # One repository variable per stack, holding that stack's tfvars,
+        # for example TFVARS_POLICIES and TFVARS_PATCHING.
+        env:
+          TFVARS: ${{ vars[format('TFVARS_{0}', matrix.stack)] }}
+        run: printf '%s\n' "$TFVARS" > ${{ matrix.stack }}/env.tfvars
+      - name: Plan against live Azure
+        id: plan
+        run: |
+          set +e
+          ./drift-detection/detect-drift.sh ${{ matrix.stack }} -var-file=env.tfvars
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          [ "$rc" -eq 1 ] && exit 1 || exit 0
+      - name: Open or update a drift issue
+        if: steps.plan.outputs.rc == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STACK: ${{ matrix.stack }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Drift detected: $STACK"
+          body="The live estate no longer matches the code for $STACK. Plan output: $RUN_URL"
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "displayName": "Require a tag on resource groups",
+    "description": "Denies creation of a resource group that is missing the required tag.",
+    "mode": "All",
+    "metadata": { "category": "Tags", "version": "1.0.0" },
+    "parameters": {
+      "tagName": {
+        "type": "String",
+        "metadata": { "displayName": "Tag name", "description": "Name of the tag every resource group must carry." }
+      },
+      "effect": {
+        "type": "String",
+        "allowedValues": ["Audit", "Deny", "Disabled"],
+        "defaultValue": "Audit",
+        "metadata": { "displayName": "Effect" }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          { "field": "type", "equals": "Microsoft.Resources/subscriptions/resourceGroups" },
+          { "field": "[concat('tags[', parameters('tagName'), ']')]", "exists": "false" }
+        ]
+      },
+      "then": { "effect": "[parameters('effect')]" }
+    }
+  }
+}

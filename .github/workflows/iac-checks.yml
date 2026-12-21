@@ -1,0 +1,65 @@
+name: IaC checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Format and validate
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        stack: [policies, patching]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Format
+        run: terraform fmt -check -recursive
+      - name: Validate ${{ matrix.stack }}
+        run: |
+          terraform -chdir=${{ matrix.stack }} init -backend=false -input=false
+          terraform -chdir=${{ matrix.stack }} validate
+
+  policy-json:
+    name: Policy definition files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check each definition is valid and complete
+        run: |
+          for f in policies/definitions/*.json; do
+            jq -e '.properties | .displayName and .description and .mode and .parameters and .policyRule.if and .policyRule.then' "$f" >/dev/null \
+              || { echo "::error file=$f::missing a required field"; exit 1; }
+            echo "ok $f"
+          done
+
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: terraform-linters/setup-tflint@v4
+      - name: Lint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/scanning/.tflint.hcl"
+          tflint --recursive --config "$GITHUB_WORKSPACE/scanning/.tflint.hcl"
+
+  checkov:
+    name: Checkov
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan
+        run: |
+          pip install --quiet checkov
+          checkov --config-file scanning/.checkov.yaml -d .

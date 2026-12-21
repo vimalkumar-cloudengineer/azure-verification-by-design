@@ -1,0 +1,31 @@
+name: Policy remediation
+
+# Self-healing loop: re-evaluates compliance and starts remediation tasks for
+# the policies that are allowed to fix resources (Modify / DeployIfNotExists).
+# Stays skipped until the repository variables below are set.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  remediate:
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Start remediation tasks
+        run: |
+          ./remediation/run-remediation.sh \
+            "${{ vars.POLICY_MANAGEMENT_GROUP }}" \
+            "${{ vars.POLICY_ASSIGNMENT_ID }}" \
+            inherit-tag-from-resource-group

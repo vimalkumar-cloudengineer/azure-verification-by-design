@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "displayName": "Allowed locations",
+    "description": "Restricts the regions where resources can be deployed.",
+    "mode": "Indexed",
+    "metadata": { "category": "General", "version": "1.0.0" },
+    "parameters": {
+      "listOfAllowedLocations": {
+        "type": "Array",
+        "metadata": { "displayName": "Allowed locations", "strongType": "location" }
+      },
+      "effect": {
+        "type": "String",
+        "allowedValues": ["Audit", "Deny", "Disabled"],
+        "defaultValue": "Audit",
+        "metadata": { "displayName": "Effect" }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          { "field": "location", "notIn": "[parameters('listOfAllowedLocations')]" },
+          { "field": "location", "notEquals": "global" }
+        ]
+      },
+      "then": { "effect": "[parameters('effect')]" }
+    }
+  }
+}

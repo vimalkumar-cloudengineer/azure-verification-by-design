@@ -1,0 +1,43 @@
+{
+  "properties": {
+    "displayName": "Inherit a tag from the resource group",
+    "description": "Adds or replaces the given tag on a resource with the value from its resource group. Existing resources are fixed by a remediation task.",
+    "mode": "Indexed",
+    "metadata": { "category": "Tags", "version": "1.0.0" },
+    "parameters": {
+      "tagName": {
+        "type": "String",
+        "metadata": { "displayName": "Tag name", "description": "Name of the tag to copy from the resource group." }
+      },
+      "effect": {
+        "type": "String",
+        "allowedValues": ["Modify", "Disabled"],
+        "defaultValue": "Modify",
+        "metadata": { "displayName": "Effect" }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          { "field": "[concat('tags[', parameters('tagName'), ']')]", "notEquals": "[resourceGroup().tags[parameters('tagName')]]" },
+          { "value": "[resourceGroup().tags[parameters('tagName')]]", "notEquals": "" }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]",
+        "details": {
+          "roleDefinitionIds": [
+            "/providers/microsoft.authorization/roleDefinitions/4a9ae827-6dc8-4573-8ac7-8239d42aa03f"
+          ],
+          "operations": [
+            {
+              "operation": "addOrReplace",
+              "field": "[concat('tags[', parameters('tagName'), ']')]",
+              "value": "[resourceGroup().tags[parameters('tagName')]]"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "displayName": "Key vaults should have purge protection enabled",
+    "description": "Flags key vaults where deleted secrets, keys and certificates could be purged before the retention period ends.",
+    "mode": "Indexed",
+    "metadata": { "category": "Key Vault", "version": "1.0.0" },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "allowedValues": ["Audit", "Deny", "Disabled"],
+        "defaultValue": "Audit",
+        "metadata": { "displayName": "Effect" }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          { "field": "type", "equals": "Microsoft.KeyVault/vaults" },
+          {
+            "anyOf": [
+              { "field": "Microsoft.KeyVault/vaults/enablePurgeProtection", "exists": "false" },
+              { "field": "Microsoft.KeyVault/vaults/enablePurgeProtection", "equals": "false" }
+            ]
+          }
+        ]
+      },
+      "then": { "effect": "[parameters('effect')]" }
+    }
+  }
+}
