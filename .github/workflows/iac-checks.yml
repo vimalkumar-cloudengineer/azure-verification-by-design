@@ -34,7 +34,7 @@ jobs:
         run: terraform fmt -check -recursive
       - name: Validate ${{ matrix.stack }}
         run: |
-          terraform -chdir=${{ matrix.stack }} init -backend=false -input=false
+          terraform -chdir=${{ matrix.stack }} init -backend=false -input=false -lockfile=readonly
           terraform -chdir=${{ matrix.stack }} validate
 
   policy-definitions:
