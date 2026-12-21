@@ -3,23 +3,40 @@
     "displayName": "Storage accounts must not allow public blob access",
     "description": "Blocks anonymous public read access to blob containers.",
     "mode": "Indexed",
-    "metadata": { "category": "Storage", "version": "1.0.0" },
+    "metadata": {
+      "category": "Storage",
+      "version": "1.0.0"
+    },
     "parameters": {
       "effect": {
         "type": "String",
-        "allowedValues": ["Audit", "Deny", "Disabled"],
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
         "defaultValue": "Audit",
-        "metadata": { "displayName": "Effect" }
+        "metadata": {
+          "displayName": "Effect"
+        }
       }
     },
     "policyRule": {
       "if": {
         "allOf": [
-          { "field": "type", "equals": "Microsoft.Storage/storageAccounts" },
-          { "field": "Microsoft.Storage/storageAccounts/allowBlobPublicAccess", "notEquals": "false" }
+          {
+            "field": "type",
+            "equals": "Microsoft.Storage/storageAccounts"
+          },
+          {
+            "field": "Microsoft.Storage/storageAccounts/allowBlobPublicAccess",
+            "notEquals": "false"
+          }
         ]
       },
-      "then": { "effect": "[parameters('effect')]" }
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
-# Terraform
+# Terraform working files. .terraform.lock.hcl is committed on purpose so
+# provider versions and hashes are pinned.
 .terraform/
-.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfplan
@@ -10,8 +10,10 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Real values stay out of git; example.tfvars is the template
-env.tfvars
-*.auto.tfvars
+# Real values stay out of git; only the examples are committed
+*.tfvars
+*.tfvars.json
+!example.tfvars
+backend.hcl
 
 .DS_Store

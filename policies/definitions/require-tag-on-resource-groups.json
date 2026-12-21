@@ -1,29 +1,57 @@
 {
   "properties": {
     "displayName": "Require a tag on resource groups",
-    "description": "Denies creation of a resource group that is missing the required tag.",
+    "description": "Flags or denies a resource group that is missing the required tag or has it set to an empty value.",
     "mode": "All",
-    "metadata": { "category": "Tags", "version": "1.0.0" },
+    "metadata": {
+      "category": "Tags",
+      "version": "1.1.0"
+    },
     "parameters": {
       "tagName": {
         "type": "String",
-        "metadata": { "displayName": "Tag name", "description": "Name of the tag every resource group must carry." }
+        "metadata": {
+          "displayName": "Tag name",
+          "description": "Name of the tag every resource group must carry."
+        }
       },
       "effect": {
         "type": "String",
-        "allowedValues": ["Audit", "Deny", "Disabled"],
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
         "defaultValue": "Audit",
-        "metadata": { "displayName": "Effect" }
+        "metadata": {
+          "displayName": "Effect"
+        }
       }
     },
     "policyRule": {
       "if": {
         "allOf": [
-          { "field": "type", "equals": "Microsoft.Resources/subscriptions/resourceGroups" },
-          { "field": "[concat('tags[', parameters('tagName'), ']')]", "exists": "false" }
+          {
+            "field": "type",
+            "equals": "Microsoft.Resources/subscriptions/resourceGroups"
+          },
+          {
+            "anyOf": [
+              {
+                "field": "[concat('tags[', parameters('tagName'), ']')]",
+                "exists": "false"
+              },
+              {
+                "field": "[concat('tags[', parameters('tagName'), ']')]",
+                "equals": ""
+              }
+            ]
+          }
         ]
       },
-      "then": { "effect": "[parameters('effect')]" }
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
     }
   }
 }

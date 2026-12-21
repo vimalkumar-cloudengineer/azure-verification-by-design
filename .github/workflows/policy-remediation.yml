@@ -1,8 +1,11 @@
 name: Policy remediation
 
-# Self-healing loop: re-evaluates compliance and starts remediation tasks for
-# the policies that are allowed to fix resources (Modify / DeployIfNotExists).
-# Stays skipped until the repository variables below are set.
+# Self-healing loop: finds non-compliant resources under policies that can fix
+# them (Modify or DeployIfNotExists), starts remediation tasks and waits for
+# the result. The run fails if a task fails.
+#
+# Turned off until the repository variable REMEDIATION_ENABLED is set to true
+# and the remediation environment is set up (see docs/identity-setup.md).
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -10,22 +13,42 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: policy-remediation
+  cancel-in-progress: false
 
 jobs:
   remediate:
-    if: vars.AZURE_CLIENT_ID != ''
+    if: vars.REMEDIATION_ENABLED == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: remediation
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      POLICY_MANAGEMENT_GROUP: ${{ vars.POLICY_MANAGEMENT_GROUP }}
+      POLICY_ASSIGNMENT_ID: ${{ vars.POLICY_ASSIGNMENT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/login@v2
+      - name: Check configuration
+        run: |
+          missing=""
+          for v in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID POLICY_MANAGEMENT_GROUP POLICY_ASSIGNMENT_ID; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Remediation is enabled but these settings are missing:$missing. See docs/identity-setup.md."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Start remediation tasks
-        run: |
-          ./remediation/run-remediation.sh \
-            "${{ vars.POLICY_MANAGEMENT_GROUP }}" \
-            "${{ vars.POLICY_ASSIGNMENT_ID }}" \
-            inherit-tag-from-resource-group
+      - name: Remediate and wait for results
+        run: ./remediation/run-remediation.sh "$POLICY_MANAGEMENT_GROUP" "$POLICY_ASSIGNMENT_ID"

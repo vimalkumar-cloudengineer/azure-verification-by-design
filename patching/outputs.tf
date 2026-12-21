@@ -1,4 +1,4 @@
-output "maintenance_configuration_id" {
-  description = "ID of the maintenance configuration."
-  value       = azurerm_maintenance_configuration.patching.id
+output "maintenance_configuration_ids" {
+  description = "Maintenance configuration IDs, keyed by patch group."
+  value       = { for k, m in azurerm_maintenance_configuration.patching : k => m.id }
 }

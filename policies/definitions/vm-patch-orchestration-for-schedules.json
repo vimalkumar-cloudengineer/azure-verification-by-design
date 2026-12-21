@@ -1,0 +1,77 @@
+{
+  "properties": {
+    "displayName": "VMs in a patch group must use platform patch orchestration",
+    "description": "Flags virtual machines that carry the patch group tag but are not set to the AutomaticByPlatform patch mode. Without it, a customer-managed maintenance schedule does not patch the machine, so a tagged VM could silently miss its window.",
+    "mode": "Indexed",
+    "metadata": {
+      "category": "Compute",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "patchTagName": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Patch group tag name",
+          "description": "Tag that adds a VM to a maintenance schedule."
+        }
+      },
+      "effect": {
+        "type": "String",
+        "allowedValues": [
+          "Audit",
+          "Deny",
+          "Disabled"
+        ],
+        "defaultValue": "Audit",
+        "metadata": {
+          "displayName": "Effect"
+        }
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.Compute/virtualMachines"
+          },
+          {
+            "field": "[concat('tags[', parameters('patchTagName'), ']')]",
+            "exists": "true"
+          },
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.osType",
+                    "equals": "Windows"
+                  },
+                  {
+                    "field": "Microsoft.Compute/virtualMachines/osProfile.windowsConfiguration.patchSettings.patchMode",
+                    "notEquals": "AutomaticByPlatform"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "field": "Microsoft.Compute/virtualMachines/storageProfile.osDisk.osType",
+                    "equals": "Linux"
+                  },
+                  {
+                    "field": "Microsoft.Compute/virtualMachines/osProfile.linuxConfiguration.patchSettings.patchMode",
+                    "notEquals": "AutomaticByPlatform"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

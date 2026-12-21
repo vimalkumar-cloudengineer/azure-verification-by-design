@@ -1,26 +1,43 @@
 {
   "properties": {
-    "displayName": "Inherit a tag from the resource group",
-    "description": "Adds or replaces the given tag on a resource with the value from its resource group. Existing resources are fixed by a remediation task.",
+    "displayName": "Inherit a tag from the resource group if missing",
+    "description": "Adds the given tag to a resource, copying the value from its resource group, only when the resource does not already have that tag. A value set on the resource on purpose is never overwritten. Existing resources are fixed by a remediation task.",
     "mode": "Indexed",
-    "metadata": { "category": "Tags", "version": "1.0.0" },
+    "metadata": {
+      "category": "Tags",
+      "version": "1.1.0"
+    },
     "parameters": {
       "tagName": {
         "type": "String",
-        "metadata": { "displayName": "Tag name", "description": "Name of the tag to copy from the resource group." }
+        "metadata": {
+          "displayName": "Tag name",
+          "description": "Name of the tag to copy from the resource group."
+        }
       },
       "effect": {
         "type": "String",
-        "allowedValues": ["Modify", "Disabled"],
+        "allowedValues": [
+          "Modify",
+          "Disabled"
+        ],
         "defaultValue": "Modify",
-        "metadata": { "displayName": "Effect" }
+        "metadata": {
+          "displayName": "Effect"
+        }
       }
     },
     "policyRule": {
       "if": {
         "allOf": [
-          { "field": "[concat('tags[', parameters('tagName'), ']')]", "notEquals": "[resourceGroup().tags[parameters('tagName')]]" },
-          { "value": "[resourceGroup().tags[parameters('tagName')]]", "notEquals": "" }
+          {
+            "field": "[concat('tags[', parameters('tagName'), ']')]",
+            "exists": "false"
+          },
+          {
+            "value": "[resourceGroup().tags[parameters('tagName')]]",
+            "notEquals": ""
+          }
         ]
       },
       "then": {
@@ -31,7 +48,7 @@
           ],
           "operations": [
             {
-              "operation": "addOrReplace",
+              "operation": "add",
               "field": "[concat('tags[', parameters('tagName'), ']')]",
               "value": "[resourceGroup().tags[parameters('tagName')]]"
             }

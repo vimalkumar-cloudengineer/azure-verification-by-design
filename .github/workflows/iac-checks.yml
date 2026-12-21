@@ -8,16 +8,28 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: iac-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TERRAFORM_VERSION: "1.17.3"
+  TFLINT_VERSION: "v0.66.0"
+  CHECKOV_VERSION: "3.4.15"
+
 jobs:
   terraform:
     name: Format and validate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         stack: [policies, patching]
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
       - name: Format
         run: terraform fmt -check -recursive
       - name: Validate ${{ matrix.stack }}
@@ -25,25 +37,24 @@ jobs:
           terraform -chdir=${{ matrix.stack }} init -backend=false -input=false
           terraform -chdir=${{ matrix.stack }} validate
 
-  policy-json:
+  policy-definitions:
     name: Policy definition files
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - name: Check each definition is valid and complete
-        run: |
-          for f in policies/definitions/*.json; do
-            jq -e '.properties | .displayName and .description and .mode and .parameters and .policyRule.if and .policyRule.then' "$f" >/dev/null \
-              || { echo "::error file=$f::missing a required field"; exit 1; }
-            echo "ok $f"
-          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check structure, effects, modes and parameter use
+        run: python3 scanning/check_policy_definitions.py policies/definitions
 
   tflint:
     name: TFLint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: terraform-linters/setup-tflint@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: ${{ env.TFLINT_VERSION }}
       - name: Lint
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -54,12 +65,25 @@ jobs:
   checkov:
     name: Checkov
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Scan
         run: |
-          pip install --quiet checkov
+          pip install --quiet "checkov==${CHECKOV_VERSION}"
           checkov --config-file scanning/.checkov.yaml -d .
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -1,0 +1,8 @@
+# Shared remote state settings for every stack. Copy to backend.hcl (git-ignored)
+# and fill in the values that bootstrap/create-state-storage.sh printed.
+# Each stack adds its own key at init time, for example:
+#   terraform -chdir=policies init -backend-config=../backend.hcl -backend-config=key=policies.tfstate
+resource_group_name  = "rg-tfstate"
+storage_account_name = "sttfstate<unique>"
+container_name       = "tfstate"
+use_azuread_auth     = true
